@@ -624,7 +624,7 @@
 .draft-viewer {
   position: relative;
   min-height: 120px;
-  padding: 18px;
+  padding: 26px 28px;
   border: 1px solid var(--border);
   border-radius: 18px;
   background: rgba(252, 251, 255, 0.82);
