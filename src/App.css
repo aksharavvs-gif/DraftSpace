@@ -624,7 +624,7 @@
 .draft-viewer {
   position: relative;
   min-height: 120px;
-  padding: 26px 28px;
+  padding: 18px;
   border: 1px solid var(--border);
   border-radius: 18px;
   background: rgba(252, 251, 255, 0.82);
@@ -747,6 +747,9 @@
   border-radius: 20px;
   padding: 18px;
   background: #fcfbff;
+}
+.essay-panel h3 {
+  margin-bottom: 12px;
 }
 
 .comment-stack {
