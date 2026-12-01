@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
 import { supabase } from './supabaseClient'
 import './App.css'
+import './StudentReviewWidget.css'
 import { auth, googleProvider, hasFirebaseConfig, db } from './firebase'
 const privacyPolicyUrl = `${import.meta.env.BASE_URL}reference/draftspace-privacy-policy%20(1).html`
 const termsUrl = `${import.meta.env.BASE_URL}reference/draftspace-terms-of-service-updated%20(1).html`
@@ -594,6 +595,16 @@ function App() {
   const [submissionClock, setSubmissionClock] = useState(Date.now())
   const [chatRateLimitUntil, setChatRateLimitUntil] = useState(null)
   const [chatToast, setChatToast] = useState('')
+  const [studentReviewOpen, setStudentReviewOpen] = useState(false)
+  const [studentReviewRating, setStudentReviewRating] = useState(0)
+  const [studentReviewSuggestions, setStudentReviewSuggestions] = useState('')
+  const [studentReviewTestimonial, setStudentReviewTestimonial] = useState('')
+  const [studentReviewConsent, setStudentReviewConsent] = useState(false)
+  const [studentReviewSubmitting, setStudentReviewSubmitting] = useState(false)
+  const [studentReviewError, setStudentReviewError] = useState('')
+  const [studentReviewSuccess, setStudentReviewSuccess] = useState('')
+  const [studentReviewAnimating, setStudentReviewAnimating] = useState(false)
+  const [studentReviewGlowing, setStudentReviewGlowing] = useState(false)
   const submissionButtonShakeTimeoutRef = useRef(null)
   const chatToastTimeoutRef = useRef(null)
 
@@ -1525,6 +1536,18 @@ function App() {
     setScreen('auth')
   }
 
+  const startStudentReviewLoginAnimation = () => {
+    setStudentReviewOpen(false)
+    setStudentReviewRating(0)
+    setStudentReviewSuggestions('')
+    setStudentReviewTestimonial('')
+    setStudentReviewConsent(false)
+    setStudentReviewError('')
+    setStudentReviewSuccess('')
+    setStudentReviewGlowing(false)
+    setStudentReviewAnimating(true)
+  }
+
   const handleGoogleSignIn = async (confirmedAge = false) => {
     if (!auth || !googleProvider) {
       setAuthMessage('Google sign-in is not configured yet. Add your Firebase credentials to enable it.')
@@ -1569,6 +1592,8 @@ function App() {
         } finally {
           ageConfirmationInFlightRef.current = null
         }
+
+        startStudentReviewLoginAnimation()
 
         setProfile((current) => ({
           ...current,
@@ -1663,6 +1688,11 @@ function App() {
   const handleSignOut = async () => {
     if (!auth) return
     await signOut(auth)
+    setStudentReviewOpen(false)
+    setStudentReviewAnimating(false)
+    setStudentReviewGlowing(false)
+    setStudentReviewError('')
+    setStudentReviewSuccess('')
     setReviewerLoggedIn(false)
     setReviewerAuthState('idle')
     setAuthContext('student')
@@ -2284,6 +2314,82 @@ function App() {
     persistFeedback()
   }
 
+  const handleStudentReviewSubmit = async (event) => {
+    event.preventDefault()
+    if (studentReviewSubmitting) return
+
+    if (!Number.isInteger(studentReviewRating) || studentReviewRating < 1 || studentReviewRating > 5) {
+      setStudentReviewError('Please choose a star rating before submitting.')
+      return
+    }
+
+    const submitUrl = import.meta.env.VITE_DRAFTSPACE_STUDENT_REVIEW_URL
+    if (!submitUrl) {
+      setStudentReviewError('The DraftSpace feedback form is not configured yet. Please try again later.')
+      return
+    }
+
+    const currentUser = auth?.currentUser
+    if (!currentUser || authContext !== 'student') {
+      setStudentReviewError('Please sign in to submit feedback.')
+      return
+    }
+
+    setStudentReviewSubmitting(true)
+    setStudentReviewError('')
+
+    try {
+      const idToken = await currentUser.getIdToken()
+      const response = await fetch(submitUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          rating: studentReviewRating,
+          feature_suggestions: studentReviewSuggestions.trim() || null,
+          testimonial: studentReviewTestimonial.trim() || null,
+          testimonial_publish_consent: Boolean(studentReviewConsent && studentReviewTestimonial.trim()),
+        }),
+      })
+
+      const responseText = await response.text()
+      let payload = null
+      try {
+        payload = responseText ? JSON.parse(responseText) : {}
+      } catch {
+        payload = { error: responseText }
+      }
+
+      if (!response.ok) {
+        const serverMessage = payload?.error || payload?.message
+        if (response.status === 429) {
+          throw new Error(serverMessage || 'You can submit another DraftSpace review after 7 days.')
+        }
+        throw new Error(serverMessage || 'We could not submit your feedback. Please try again.')
+      }
+
+      setStudentReviewSuccess('Thank you for helping DraftSpace grow!')
+      setStudentReviewError('')
+    } catch (error) {
+      console.error('Unable to submit DraftSpace student review:', error)
+      setStudentReviewError(error?.message || 'We could not submit your feedback. Please try again.')
+    } finally {
+      setStudentReviewSubmitting(false)
+    }
+  }
+
+  const shouldShowStudentReviewWidget = Boolean(
+    auth?.currentUser &&
+    authContext === 'student' &&
+    authUid &&
+    ageConfirmationStatusRef.current.has(authUid) &&
+    !ageGateOpen &&
+    screen !== 'auth' &&
+    screen !== 'loading'
+  )
+
   return (
     <div className="page-shell">
       {ageNotice && (
@@ -2341,6 +2447,8 @@ function App() {
                   } finally {
                     ageConfirmationInFlightRef.current = null
                   }
+
+                  startStudentReviewLoginAnimation()
 
                   const normalizedEmail = currentUser.email?.toLowerCase() || ''
                   setProfile((current) => ({
@@ -3267,6 +3375,135 @@ function App() {
         )}
         </div>
       </main>
+
+      {shouldShowStudentReviewWidget && (
+        <div className="student-review-widget">
+          {studentReviewOpen && (
+            <section className="student-review-panel" role="dialog" aria-modal="false" aria-labelledby="student-review-title">
+              <div className="student-review-panel-header">
+                <div>
+                  <p className="student-review-eyebrow">A little feedback?</p>
+                  <h2 id="student-review-title">Help us improve DraftSpace</h2>
+                </div>
+                <button
+                  type="button"
+                  className="student-review-close"
+                  aria-label="Close feedback form"
+                  onClick={() => setStudentReviewOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+
+              {studentReviewSuccess ? (
+                <div className="student-review-success" role="status" aria-live="polite">
+                  <p>{studentReviewSuccess}</p>
+                  <button type="button" className="student-review-submit" onClick={() => setStudentReviewOpen(false)}>
+                    Close
+                  </button>
+                </div>
+              ) : (
+                <form className="student-review-form" onSubmit={handleStudentReviewSubmit}>
+                  <p className="student-review-intro">
+                    You&apos;ve received feedback from us! We&apos;d love to hear what you think about DraftSpace.
+                  </p>
+
+                  <fieldset className="student-review-rating-field">
+                    <legend>How would you rate your experience?</legend>
+                    <div className="student-review-stars" role="radiogroup" aria-label="DraftSpace rating">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          role="radio"
+                          aria-checked={studentReviewRating === star}
+                          aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+                          className={`student-review-star ${star <= studentReviewRating ? 'selected' : ''}`}
+                          onClick={() => {
+                            setStudentReviewRating(star)
+                            setStudentReviewError('')
+                          }}
+                        >
+                          ★
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <label className="student-review-field">
+                    <span>Future Feature Suggestions <em>(optional)</em></span>
+                    <textarea
+                      value={studentReviewSuggestions}
+                      onChange={(event) => setStudentReviewSuggestions(event.target.value)}
+                      maxLength={3000}
+                      rows={3}
+                      placeholder="What would make DraftSpace more useful to you?"
+                    />
+                  </label>
+
+                  <label className="student-review-field">
+                    <span>Testimonial <em>(optional)</em></span>
+                    <textarea
+                      value={studentReviewTestimonial}
+                      onChange={(event) => {
+                        setStudentReviewTestimonial(event.target.value)
+                        if (!event.target.value.trim()) setStudentReviewConsent(false)
+                      }}
+                      maxLength={5000}
+                      rows={3}
+                      placeholder="Share a few words about your experience..."
+                    />
+                  </label>
+
+                  <label className="student-review-consent">
+                    <input
+                      type="checkbox"
+                      checked={studentReviewConsent}
+                      disabled={!studentReviewTestimonial.trim()}
+                      onChange={(event) => setStudentReviewConsent(event.target.checked)}
+                    />
+                    <span>I give DraftSpace permission to publish my testimonial.</span>
+                  </label>
+                  <p className="student-review-privacy-note">
+                    Sharing a testimonial is optional. It will only be considered for publication if you give permission, and publication is subject to review.
+                  </p>
+
+                  {studentReviewError && (
+                    <p className="student-review-error" role="alert" aria-live="polite">{studentReviewError}</p>
+                  )}
+
+                  <button type="submit" className="student-review-submit" disabled={studentReviewSubmitting}>
+                    {studentReviewSubmitting ? 'Submitting…' : 'Submit Feedback'}
+                  </button>
+                </form>
+              )}
+            </section>
+          )}
+
+          <button
+            type="button"
+            className={`student-review-launcher ${studentReviewAnimating ? 'is-animating' : ''} ${studentReviewGlowing ? 'is-glowing' : ''}`}
+            aria-label="Share feedback about DraftSpace"
+            aria-expanded={studentReviewOpen}
+            onAnimationEnd={(event) => {
+              if (event.target !== event.currentTarget || !studentReviewAnimating) return
+              setStudentReviewAnimating(false)
+              setStudentReviewGlowing(true)
+            }}
+            onClick={() => {
+              setStudentReviewAnimating(false)
+              setStudentReviewGlowing(false)
+              setStudentReviewOpen((current) => !current)
+              setStudentReviewError('')
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z" />
+              <path d="M8 10h8M8 14h5" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       <footer className="footer">
   <div>
