@@ -1823,9 +1823,7 @@ function App() {
             writing_type: Array.isArray(draftForm.writingType) ? draftForm.writingType[0] || '' : draftForm.writingType || '',
             draft: draftForm.draft,
             context: draftForm.context,
-            comments: [
-              { id: 1, passage: 'The opening image felt especially alive.', note: 'This sentence carries warmth and specificity.' },
-            ],
+            comments: [],
             question_replies: [],
             user_email: profile.email || null,
           }
