@@ -1116,4 +1116,12 @@
     flex-direction: column;
   }
 }
+.feedback-page-heading {
+  padding-left: 24px;
+}
 
+@media (max-width: 640px) {
+  .feedback-page-heading {
+    padding-left: 16px;
+  }
+}
