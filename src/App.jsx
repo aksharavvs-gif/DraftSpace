@@ -3006,7 +3006,7 @@ function App() {
           <section className="feedback-shell">
             <div className="feedback-essay">
               <div className="feedback-header">
-                <div>
+                 <div className="feedback-page-heading">
                   <p className="eyebrow">Feedback for {selectedSubmission.title}</p>
                   <h2>Your reviewer’s notes</h2>
                   <p className="tiny-note">
