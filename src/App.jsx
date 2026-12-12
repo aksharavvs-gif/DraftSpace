@@ -405,19 +405,20 @@ useEffect(() => {
   <div
     ref={rootRef}
     className={`draft-viewer ${isReviewer ? 'reviewer-mode' : ''} ${isExpanded ? 'expanded' : ''}`}
-      id={`draft-viewer-${submission?.id || 'draft'}`}
-      <button
-        type="button"
-        className="draft-viewer-toggle"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => setIsExpanded((current) => !current)}
-        aria-expanded={isExpanded}
-      >
+    id={`draft-viewer-${submission?.id || 'draft'}`}
+    onMouseUp={handleMouseUp}
+    onMouseLeave={onSelectionClear}
+  >
+    <button
+      type="button"
+      className="draft-viewer-toggle"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => setIsExpanded((current) => !current)}
+      aria-expanded={isExpanded}
+    >
       {isExpanded ? 'Collapse essay ↑' : 'Expand essay ↓'}
     </button>
-      onMouseUp={handleMouseUp}
-      onMouseLeave={onSelectionClear}
-    >
+    
       {renderDraftSegments(submission?.draft || '', submission?.highlights || []).map((segment) => {
         if (segment.type === 'highlight') {
           const meta = getFeedbackSectionMeta(segment.highlight.section_id)
