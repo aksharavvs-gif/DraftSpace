@@ -1125,3 +1125,31 @@
     padding-left: 16px;
   }
 }
+.draft-viewer {
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.draft-viewer.expanded {
+  max-height: none;
+  overflow: visible;
+}
+
+.draft-viewer-toggle {
+  position: sticky;
+  top: 8px;
+  display: block;
+  float: right;
+  z-index: 20;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  background: #fff;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(49, 38, 79, 0.08);
+}
