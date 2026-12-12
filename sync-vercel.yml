@@ -1,0 +1,202 @@
+
+name: Sync GitHub Secrets to Vercel Preview
+
+on:
+  push:
+    branches:
+      - vercel-env-sync
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: team_PbKDt3h9hXdER2xpz6Z83jkJ
+      VERCEL_PROJECT_ID: prj_5TyAcfFVJn27HLyicVNchHeyNndO
+
+      VITE_DRAFTSPACE_STUDENT_REVIEW_URL: ${{ secrets.VITE_DRAFTSPACE_STUDENT_REVIEW_URL }}
+      VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_MEASUREMENT_ID: ${{ secrets.VITE_FIREBASE_MEASUREMENT_ID }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+      VITE_GET_MESSAGES_URL: ${{ secrets.VITE_GET_MESSAGES_URL }}
+      VITE_GET_NOTIFICATIONS_URL: ${{ secrets.VITE_GET_NOTIFICATIONS_URL }}
+      VITE_GET_REVIEW_SUBMISSIONS_URL: ${{ secrets.VITE_GET_REVIEW_SUBMISSIONS_URL }}
+      VITE_GET_SUBMISSIONS_URL: ${{ secrets.VITE_GET_SUBMISSIONS_URL }}
+      VITE_RECORD_AGE_CONFIRMATION: ${{ secrets.VITE_RECORD_AGE_CONFIRMATION }}
+      VITE_SEND_MESSAGE_URL: ${{ secrets.VITE_SEND_MESSAGE_URL }}
+      VITE_SUBMIT_REVIEW_URL: ${{ secrets.VITE_SUBMIT_REVIEW_URL }}
+      VITE_SUBMIT_SUBMISSION_URL: ${{ secrets.VITE_SUBMIT_SUBMISSION_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_UPDATE_SUBMISSION_HIGHLIGHTS_URL: ${{ secrets.VITE_UPDATE_SUBMISSION_HIGHLIGHTS_URL }}
+      VITE_VERIFY_REVIEWER_URL: ${{ secrets.VITE_VERIFY_REVIEWER_URL }}
+
+    steps:
+      - name: Sync variables to Preview only
+        shell: bash
+        run: |
+          node <<'NODE'
+          const names = [
+            "VITE_DRAFTSPACE_STUDENT_REVIEW_URL",
+            "VITE_FIREBASE_API_KEY",
+            "VITE_FIREBASE_APP_ID",
+            "VITE_FIREBASE_AUTH_DOMAIN",
+            "VITE_FIREBASE_MEASUREMENT_ID",
+            "VITE_FIREBASE_MESSAGING_SENDER_ID",
+            "VITE_FIREBASE_PROJECT_ID",
+            "VITE_FIREBASE_STORAGE_BUCKET",
+            "VITE_GET_MESSAGES_URL",
+            "VITE_GET_NOTIFICATIONS_URL",
+            "VITE_GET_REVIEW_SUBMISSIONS_URL",
+            "VITE_GET_SUBMISSIONS_URL",
+            "VITE_RECORD_AGE_CONFIRMATION",
+            "VITE_SEND_MESSAGE_URL",
+            "VITE_SUBMIT_REVIEW_URL",
+            "VITE_SUBMIT_SUBMISSION_URL",
+            "VITE_SUPABASE_ANON_KEY",
+            "VITE_SUPABASE_URL",
+            "VITE_UPDATE_SUBMISSION_HIGHLIGHTS_URL",
+            "VITE_VERIFY_REVIEWER_URL"
+          ];
+
+          const token = process.env.VERCEL_TOKEN;
+          const project = process.env.VERCEL_PROJECT_ID;
+          const team = process.env.VERCEL_TEAM_ID;
+
+          if (!token || !project || !team) {
+            throw new Error("Missing Vercel authentication or project settings.");
+          }
+
+          for (const name of names) {
+            if (!process.env[name]) {
+              throw new Error(`Missing GitHub Secret: ${name}`);
+            }
+          }
+
+          const base = `https://api.vercel.com/v10/projects/${encodeURIComponent(project)}/env`;
+          const headers = {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          };
+
+          async function request(url, options = {}) {
+            const response = await fetch(url, {
+              ...options,
+              headers: { ...headers, ...options.headers }
+            });
+
+            const raw = await response.text();
+            let data = {};
+            try { data = raw ? JSON.parse(raw) : {}; } catch {}
+
+            if (!response.ok) {
+              throw new Error(
+                `Vercel API returned HTTP ${response.status}: ${
+                  data.error?.message || data.message || "Request failed"
+                }`
+              );
+            }
+            return data;
+          }
+
+          const listUrl = new URL(base);
+          listUrl.searchParams.set("teamId", team);
+          listUrl.searchParams.set("limit", "100");
+
+          const list = await request(listUrl.toString());
+          const existing = Array.isArray(list)
+            ? list
+            : list.envs || list.environmentVariables;
+
+          if (!Array.isArray(existing)) {
+            throw new Error("Could not read the existing Vercel variables. No changes made.");
+          }
+
+          function targetsOf(variable) {
+            return (variable.target || []).map(t =>
+              String(typeof t === "object" ? t.type : t).toLowerCase()
+            );
+          }
+
+          // Preflight: refuse to alter a variable shared with Production.
+          const actions = [];
+
+          for (const key of names) {
+            const matches = existing.filter(v =>
+              v.key === key &&
+              targetsOf(v).includes("preview") &&
+              !v.gitBranch
+            );
+
+            if (matches.length > 1) {
+              throw new Error(`Multiple default Preview entries found for ${key}. No changes made.`);
+            }
+
+            if (matches.length === 1) {
+              const variable = matches[0];
+              const targets = targetsOf(variable);
+
+              if (targets.includes("production")) {
+                throw new Error(
+                  `${key} is shared with Production. No variables were changed. Separate its environments first.`
+                );
+              }
+
+              if (!variable.id) {
+                throw new Error(`Missing Vercel variable ID for ${key}. No changes made.`);
+              }
+
+              actions.push({ key, id: variable.id, targets });
+            } else {
+              actions.push({ key, id: null, targets: ["preview"] });
+            }
+          }
+
+          // Apply only after every variable passes the safety checks.
+          for (const action of actions) {
+            const body = {
+              key: action.key,
+              value: process.env[action.key],
+              type: "encrypted",
+              target: action.targets
+            };
+
+            if (action.id) {
+              await request(
+                `https://api.vercel.com/v9/projects/${encodeURIComponent(project)}/env/${encodeURIComponent(action.id)}?teamId=${encodeURIComponent(team)}`,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify(body)
+                }
+              );
+              console.log(`Updated Preview variable: ${action.key}`);
+            } else {
+              const result = await request(
+                `${base}?teamId=${encodeURIComponent(team)}`,
+                {
+                  method: "POST",
+                  body: JSON.stringify({
+                    ...body,
+                    target: ["preview"]
+                  })
+                }
+              );
+
+              if (result.failed?.length) {
+                throw new Error(`Vercel could not create ${action.key}.`);
+              }
+
+              console.log(`Created Preview variable: ${action.key}`);
+            }
+          }
+
+          console.log("Successfully processed all 20 variables.");
+          NODE
