@@ -367,7 +367,11 @@ function SubmissionDraftViewer({
   onHighlightRemove,
 }) {
   const rootRef = useRef(null)
+  const [isExpanded, setIsExpanded] = useState(false)
 
+useEffect(() => {
+  setIsExpanded(false)
+}, [submission?.id])
   const handleMouseUp = () => {
     if (!isReviewer) return
     const selection = window.getSelection()
@@ -398,10 +402,19 @@ function SubmissionDraftViewer({
   }
 
   return (
-    <div
-      ref={rootRef}
-      className={`draft-viewer ${isReviewer ? 'reviewer-mode' : ''}`} 
+  <div
+    ref={rootRef}
+    className={`draft-viewer ${isReviewer ? 'reviewer-mode' : ''} ${isExpanded ? 'expanded' : ''}`}
       id={`draft-viewer-${submission?.id || 'draft'}`}
+      <button
+        type="button"
+        className="draft-viewer-toggle"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setIsExpanded((current) => !current)}
+        aria-expanded={isExpanded}
+      >
+      {isExpanded ? 'Collapse essay ↑' : 'Expand essay ↓'}
+    </button>
       onMouseUp={handleMouseUp}
       onMouseLeave={onSelectionClear}
     >
