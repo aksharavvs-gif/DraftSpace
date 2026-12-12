@@ -3061,7 +3061,7 @@ function App() {
                     style={{ background: meta.color, borderColor: meta.softBorder }}
                   >
                     <h3 style={{ color: meta.accent }}>{meta.label}</h3>
-                    <p>{content}</p>
+                    <p style={{ whiteSpace: 'pre-wrap' }}>{content}</p>
                   </div>
                 )
               })}
@@ -3233,7 +3233,7 @@ function App() {
                                 return (
                                   <div key={sectionId} id={`feedback-card-${sectionId}`} className={`read-block ${highlightFlashSectionId === sectionId ? 'flash' : ''}`} style={{ background: meta.color, borderColor: meta.softBorder }}>
                                     <h5 style={{ color: meta.accent }}>{meta.label}</h5>
-                                    <p>{content}</p>
+                                    <p style={{ whiteSpace: 'pre-wrap' }}>{content}</p>
                                   </div>
                                 )
                               })}
