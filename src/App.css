@@ -1138,11 +1138,13 @@
 .draft-viewer-toggle {
   position: sticky;
   top: 8px;
+  display: block;
   float: right;
-  z-index: 12;
+  z-index: 20;
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 7px 12px;
+  margin-bottom: 8px;
   background: #fff;
   color: var(--text-h);
   font: inherit;
