@@ -1030,12 +1030,18 @@ function App() {
   }
 
   const openChatForSubmission = async (submissionId) => {
-    setChatThreadSubmissionId(submissionId)
-    setChatModalOpen(true)
-    setChatDraft('')
-    setChatError('')
-    await loadChatMessages(submissionId)
-  }
+  setChatThreadSubmissionId(submissionId)
+  setChatModalOpen(true)
+  setChatDraft('')
+  setChatError('')
+
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth',
+  })
+
+  await loadChatMessages(submissionId)
+}
 
   const sendChatMessage = async (event) => {
     event.preventDefault()
