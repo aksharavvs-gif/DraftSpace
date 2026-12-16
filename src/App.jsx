@@ -3335,7 +3335,11 @@ function App() {
           </section>
         )}
 
-        {chatModalOpen && chatThreadSubmissionId && (
+        
+        </div>
+      </main>
+
+      {chatModalOpen && chatThreadSubmissionId && (
           <div className="chat-modal-backdrop" onClick={() => setChatModalOpen(false)}>
             <div className="chat-modal" onClick={(event) => event.stopPropagation()}>
               <div className="feedback-header chat-modal-header">
@@ -3391,9 +3395,8 @@ function App() {
             </div>
           </div>
         )}
-        </div>
-      </main>
 
+      
       {shouldShowStudentReviewWidget && (
         <div className="student-review-widget">
           {studentReviewOpen && (
