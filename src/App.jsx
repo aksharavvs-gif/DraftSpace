@@ -392,7 +392,8 @@ useEffect(() => {
     const range = selection.getRangeAt(0)
     const rect = range.getBoundingClientRect()
     const rootRect = root.getBoundingClientRect()
-
+    
+    console.log('HIGHLIGHT SELECTION DETECTED:', selectedText)
     onSelectionReady({
       top: rect.top - rootRect.top - 16,
       left: rect.left - rootRect.left + rect.width / 2,
