@@ -418,7 +418,7 @@ useEffect(() => {
     >
       {isExpanded ? 'Collapse essay ↑' : 'Expand essay ↓'}
     </button>
-    
+          <span id={`draft-content-${submission?.id || 'draft'}`}>
       {renderDraftSegments(submission?.draft || '', submission?.highlights || []).map((segment) => {
         if (segment.type === 'highlight') {
           const meta = getFeedbackSectionMeta(segment.highlight.section_id)
@@ -452,7 +452,7 @@ useEffect(() => {
 
         return <span key={segment.key}>{segment.text}</span>
       })}
-
+      </span>
       {selectionToolbar && (
         <div
           className="highlight-toolbar"
@@ -2142,13 +2142,23 @@ function App() {
     const currentHighlights = normalizeSubmissionHighlights(activeSubmission.highlights || [])
 
     if (action === 'create' && selectionText && range) {
-      const container = document.getElementById(`draft-viewer-${activeSubmission.id}`)
-      if (!container) return
+      const container = document.getElementById(`draft-content-${activeSubmission.id}`)
+if (!container) return
 
-      const startRange = document.createRange()
-      const endRange = document.createRange()
-      startRange.selectNodeContents(container)
-      endRange.selectNodeContents(container)
+if (
+  !container.contains(range.startContainer) ||
+  !container.contains(range.endContainer)
+) {
+  setSelectionToolbar(null)
+  setReviewNotice('Please select text inside the essay.')
+  return
+}
+
+const startRange = document.createRange()
+const endRange = document.createRange()
+
+startRange.selectNodeContents(container)
+endRange.selectNodeContents(container)
       startRange.setEnd(range.startContainer, range.startOffset)
       endRange.setEnd(range.endContainer, range.endOffset)
 
